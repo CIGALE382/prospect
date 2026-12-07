@@ -65,6 +65,18 @@
   const msg = (id, text, type="error") => { $(id).innerHTML = `<div class="${type}">${esc(text)}</div>`; };
   function showLogin(text="") { $("loginView").classList.remove("hidden"); $("appView").classList.add("hidden"); $("loginMsg").innerHTML = text ? `<div class="error">${esc(text)}</div>` : ""; }
   function showApp() { $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden"); $("userLabel").textContent = toLogin(user.email); $("addEstablishment").classList.toggle("hidden", !isAdmin()); }
+  // Passage automatique en "À renouveler" : un établissement "Déposé" dont le dernier dépôt date d'un mois ou plus.
+  function applyAutoRenew() {
+    const today = new Date(); today.setHours(0,0,0,0);
+    establishments.forEach(e => {
+      if (e.status !== "Déposé") return;
+      const last = deposits.find(d => d.establishment_id === e.id); // les dépôts sont triés du plus récent au plus ancien
+      if (!last) return;
+      const [y, m, d] = String(last.deposit_date).slice(0,10).split("-").map(Number);
+      const due = new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate())); // même jour, un mois plus tard
+      if (today >= due) e.status = "À renouveler";
+    });
+  }
   async function loadData() {
     const [p,e,d] = await Promise.all([
       db.from("profiles").select("role").eq("id",user.id).single(),
@@ -73,6 +85,7 @@
     ]);
     if(p.error) throw p.error; if(e.error) throw e.error; if(d.error) throw d.error;
     profile=p.data; establishments=e.data||[]; deposits=d.data||[];
+    applyAutoRenew();
     showApp(); renderAll();
   }
   function statusPill(s){return `<span class="pill ${s==="À ne plus contacter"?"stop":s==="À renouveler"?"warn":""}">${esc(s)}</span>`}
@@ -143,4 +156,3 @@
 </script>
 </body>
 </html>
-
