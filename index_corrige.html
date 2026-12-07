@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PROSPECT' — Prospection portage de repas</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root{--green:#173f35;--green2:#24594b;--cream:#f6f5f0;--ink:#202a26;--muted:#738079;--line:#e4e8e3;--white:#fff;--gold:#c5a66b;--red:#a84b45}
+    *{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+    button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--green);color:white;font-weight:650}button.secondary{background:#e8eee9;color:var(--green)}button.danger{background:#a84b45}button:disabled{opacity:.5;cursor:not-allowed}
+    .hidden{display:none!important}.shell{min-height:100vh}.top{background:var(--green);color:#fff;padding:18px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-weight:850;letter-spacing:.08em;font-size:21px}.brand small{display:block;font-size:11px;font-weight:500;letter-spacing:.14em;color:#d7e3dc}
+    .wrap{max-width:1180px;margin:26px auto;padding:0 20px}.login{max-width:430px;margin:9vh auto;background:white;border-radius:18px;padding:28px;box-shadow:0 12px 40px #183e3514}
+    h1{font-size:27px;margin:0 0 6px}h2{font-size:19px;margin:0 0 14px}.muted{color:var(--muted)}label{display:block;font-weight:650;font-size:13px;margin:14px 0 6px}input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink)}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.wide{grid-column:1/-1}
+    .nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 20px}.nav button{background:#e7ece8;color:var(--green)}.nav button.active{background:var(--green);color:#fff}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0}.stat,.panel{background:#fff;border:1px solid var(--line);border-radius:15px;padding:18px}.stat strong{font-size:29px;display:block;color:var(--green)}.stat span{font-size:13px;color:var(--muted)}
+    .toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}.toolbar input{max-width:340px}.tablewrap{overflow:auto;background:white;border:1px solid var(--line);border-radius:14px}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:13px 15px;border-bottom:1px solid var(--line);font-size:14px}th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}tr:last-child td{border-bottom:0}.link{color:var(--green);font-weight:750;background:none;padding:0;text-align:left}.pill{display:inline-block;border-radius:20px;padding:4px 9px;background:#edf2ee;color:var(--green);font-size:12px;font-weight:700}.pill.warn{background:#fff2dc;color:#815b1e}.pill.stop{background:#fbe9e7;color:#9b3933}
+    .detailhead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}.actions{display:flex;gap:8px;flex-wrap:wrap}.notice{padding:12px 14px;border-radius:10px;background:#f2f5f2;color:#43554b;margin:12px 0;font-size:13px}.error{color:#a33630;background:#fff0ee;padding:10px;border-radius:8px;margin-top:12px}.success{color:#216447;background:#eaf5ee;padding:10px;border-radius:8px;margin-top:12px}
+    .empty{padding:30px;text-align:center;color:var(--muted)}.modalback{position:fixed;inset:0;background:#14251f88;display:grid;place-items:center;padding:18px;z-index:5}.modal{background:#fff;border-radius:16px;padding:22px;width:min(520px,100%);max-height:90vh;overflow:auto}.modalhead{display:flex;justify-content:space-between;align-items:center}.modalhead button{background:#eef1ed;color:var(--green);padding:7px 10px}
+    @media(max-width:760px){.top{padding:15px 17px}.wrap{margin:18px auto;padding:0 13px}.stats{grid-template-columns:repeat(2,1fr)}.formgrid{grid-template-columns:1fr}.wide{grid-column:auto}.stat{padding:14px}.stat strong{font-size:25px}}
+  </style>
+</head>
+<body>
+<div id="loginView" class="login">
+  <div class="brand" style="color:var(--green)">PROSPECT'<small style="color:var(--muted)">PORTAGE DE REPAS</small></div>
+  <h1 style="margin-top:25px">Bienvenue</h1><p class="muted">Connectez-vous à votre espace de prospection.</p>
+  <form id="loginForm"><label>Adresse e-mail</label><input id="email" type="email" required autocomplete="username"><label>Mot de passe</label><input id="password" type="password" required autocomplete="current-password"><button style="width:100%;margin-top:20px">Se connecter</button></form>
+  <div id="loginMsg"></div>
+  <p class="muted" style="font-size:12px;margin-top:20px">Les comptes sont créés par l'administrateur. Il n'y a pas d'inscription publique.</p>
+</div>
+<div id="appView" class="shell hidden">
+  <header class="top"><div class="brand">PROSPECT'<small>PORTAGE DE REPAS</small></div><div style="display:flex;align-items:center;gap:12px"><span id="userLabel" style="font-size:13px"></span><button id="logout" class="secondary">Déconnexion</button></div></header>
+  <main class="wrap">
+    <nav class="nav"><button data-page="dashboard" class="active">Tableau de bord</button><button data-page="directory">Établissements</button><button data-page="relances">À renouveler</button></nav>
+    <section id="dashboardPage">
+      <h1>Tableau de bord</h1><p class="muted">Vue d'ensemble de la prospection.</p>
+      <div class="stats"><div class="stat"><strong id="countAll">0</strong><span>Établissements suivis</span></div><div class="stat"><strong id="countTodo">0</strong><span>À faire</span></div><div class="stat"><strong id="countDone">0</strong><span>Déposés</span></div><div class="stat"><strong id="countRenew">0</strong><span>À renouveler</span></div></div>
+      <div class="panel"><h2>Derniers dépôts enregistrés</h2><div id="recentDeposits" class="muted">Chargement…</div></div>
+    </section>
+    <section id="directoryPage" class="hidden">
+      <div class="toolbar"><div><h1>Établissements</h1><p class="muted">Répertoire de prospection</p></div><button id="addEstablishment" class="hidden">+ Ajouter un établissement</button></div>
+      <div class="toolbar"><input id="search" placeholder="Rechercher un établissement ou une ville…"><select id="filterStatus" style="max-width:220px"><option value="">Tous les statuts</option><option>À faire</option><option>Déposé</option><option>À renouveler</option><option>À ne plus contacter</option></select></div>
+      <div id="establishmentTable" class="tablewrap"></div>
+    </section>
+    <section id="relancesPage" class="hidden"><h1>À renouveler</h1><p class="muted">Établissements à recontacter pour un nouveau dépôt.</p><div id="renewTable" class="tablewrap"></div></section>
+    <section id="detailPage" class="hidden"></section>
+  </main>
+</div>
+<div id="modalRoot"></div>
+<script>
+(() => {
+  // Renseignez ici le Project URL et la Publishable key de votre projet Supabase.
+  const SUPABASE_URL = "https://rsqezkwjmcbywzcbfbpn.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_l2rEjKHiNiEAq6NZ_zmL9Q_21i5ff-2";
+  const $ = id => document.getElementById(id);
+  const configured = !SUPABASE_URL.startsWith("REMPLACER") && !SUPABASE_KEY.startsWith("REMPLACER");
+  let db, user, profile, establishments = [], deposits = [], currentPage = "dashboard", currentEstablishment = null;
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fmt = d => d ? new Date(d+"T00:00:00").toLocaleDateString("fr-FR") : "—";
+  const isAdmin = () => profile?.role === "admin";
+  const msg = (id, text, type="error") => { $(id).innerHTML = `<div class="${type}">${esc(text)}</div>`; };
+  function showLogin(text="") { $("loginView").classList.remove("hidden"); $("appView").classList.add("hidden"); $("loginMsg").innerHTML = text ? `<div class="error">${esc(text)}</div>` : ""; }
+  function showApp() { $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden"); $("userLabel").textContent = user.email; $("addEstablishment").classList.toggle("hidden", !isAdmin()); }
+  async function loadData() {
+    const [p,e,d] = await Promise.all([
+      db.from("profiles").select("role").eq("id",user.id).single(),
+      db.from("establishments").select("*").order("name"),
+      db.from("flyer_deposits").select("id,establishment_id,deposit_date,quantity,created_by,created_at").order("deposit_date",{ascending:false})
+    ]);
+    if(p.error) throw p.error; if(e.error) throw e.error; if(d.error) throw d.error;
+    profile=p.data; establishments=e.data||[]; deposits=d.data||[];
+    showApp(); renderAll();
+  }
+  function statusPill(s){return `<span class="pill ${s==="À ne plus contacter"?"stop":s==="À renouveler"?"warn":""}">${esc(s)}</span>`}
+  function table(items) {
+    if(!items.length) return `<div class="empty">Aucun établissement à afficher.</div>`;
+    return `<table><thead><tr><th>Établissement</th><th>Catégorie</th><th>Ville</th><th>Statut</th><th>Dernier dépôt</th></tr></thead><tbody>${items.map(e=>{
+      const last=deposits.find(d=>d.establishment_id===e.id);
+      return `<tr><td><button class="link" data-open="${e.id}">${esc(e.name)}</button></td><td>${esc(e.category)}</td><td>${esc(e.city)}</td><td>${statusPill(e.status)}</td><td>${last?fmt(last.deposit_date):"—"}</td></tr>`;
+    }).join("")}</tbody></table>`;
+  }
+  function renderAll(){
+    $("countAll").textContent=establishments.filter(e=>e.status!=="À ne plus contacter").length;
+    $("countTodo").textContent=establishments.filter(e=>e.status==="À faire").length;
+    $("countDone").textContent=establishments.filter(e=>e.status==="Déposé").length;
+    $("countRenew").textContent=establishments.filter(e=>e.status==="À renouveler").length;
+    $("recentDeposits").innerHTML=deposits.slice(0,6).map(d=>{const e=establishments.find(x=>x.id===d.establishment_id);return e?`<p style="margin:8px 0"><b>${esc(e.name)}</b> — ${d.quantity} flyer(s), le ${fmt(d.deposit_date)}</p>`:""}).join("")||"Aucun dépôt enregistré pour le moment.";
+    renderDirectory();
+    $("renewTable").innerHTML=table(establishments.filter(e=>e.status==="À renouveler"));
+    document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>openDetail(b.dataset.open)));
+  }
+  function renderDirectory(){
+    const q=$("search").value.toLowerCase(), st=$("filterStatus").value;
+    const items=establishments.filter(e=>(!q||[e.name,e.city,e.category,e.address].join(" ").toLowerCase().includes(q))&&(!st||e.status===st));
+    $("establishmentTable").innerHTML=table(items);
+    document.querySelectorAll("#establishmentTable [data-open]").forEach(b=>b.addEventListener("click",()=>openDetail(b.dataset.open)));
+  }
+  function navigate(page){
+    currentPage=page;
+    ["dashboard","directory","relances","detail"].forEach(p=>$(p+"Page").classList.toggle("hidden",p!==page));
+    document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
+  }
+  async function openDetail(id){
+    currentEstablishment=establishments.find(e=>e.id===id); if(!currentEstablishment)return;
+    const e=currentEstablishment, hist=deposits.filter(d=>d.establishment_id===id);
+    $("detailPage").innerHTML=`<div class="detailhead"><div><button class="secondary" id="backDirectory">← Retour au répertoire</button><h1 style="margin-top:18px">${esc(e.name)}</h1><p class="muted">${esc(e.category)} · ${esc(e.address)} · ${esc(e.city)}</p>${statusPill(e.status)}</div><div class="actions">${e.status!=="À ne plus contacter"?`<button id="addDeposit">+ Enregistrer un dépôt</button>`:""}${isAdmin()?`<button id="editEst" class="secondary">Modifier</button>`:""}</div></div>
+      <div class="panel" style="margin-top:20px"><h2>Historique des dépôts</h2>${hist.length?`<table><thead><tr><th>Date</th><th>Quantité de flyers</th></tr></thead><tbody>${hist.map(d=>`<tr><td>${fmt(d.deposit_date)}</td><td>${d.quantity}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Aucun dépôt enregistré.</div>`}</div>`;
+    navigate("detail");
+    $("backDirectory").onclick=()=>navigate("directory");
+    if($("addDeposit")) $("addDeposit").onclick=()=>depositModal(e);
+    if($("editEst")) $("editEst").onclick=()=>editModal(e);
+  }
+  function modal(title,body,onSubmit){
+    $("modalRoot").innerHTML=`<div class="modalback"><div class="modal"><div class="modalhead"><h2>${title}</h2><button id="closeModal">Fermer</button></div>${body}</div></div>`;
+    $("closeModal").onclick=()=>$("modalRoot").innerHTML="";
+    const form=$("modalForm"); if(form) form.onsubmit=async ev=>{ev.preventDefault();await onSubmit(new FormData(form));};
+  }
+  function establishmentModal(e=null){
+    modal(e?"Modifier l'établissement":"Ajouter un établissement",`<form id="modalForm"><div class="formgrid"><div class="wide"><label>Nom de l'établissement</label><input name="name" required value="${esc(e?.name||"")}"></div><div><label>Catégorie</label><input name="category" required value="${esc(e?.category||"")}" placeholder="Ex. résidence autonomie"></div><div><label>Ville</label><input name="city" required value="${esc(e?.city||"")}"></div><div class="wide"><label>Adresse</label><input name="address" required value="${esc(e?.address||"")}"></div><div class="wide"><label>Statut</label><select name="status">${["À faire","Déposé","À renouveler","À ne plus contacter"].map(s=>`<option ${e?.status===s?"selected":""}>${s}</option>`).join("")}</select></div></div><button style="margin-top:18px;width:100%">Enregistrer</button></form>`,async f=>{
+      const data={name:f.get("name").trim(),category:f.get("category").trim(),city:f.get("city").trim(),address:f.get("address").trim(),status:f.get("status")};
+      const r=e?await db.from("establishments").update(data).eq("id",e.id):await db.from("establishments").insert({...data,created_by:user.id});
+      if(r.error){alert(r.error.message);return;} $("modalRoot").innerHTML=""; await loadData(); if(e)openDetail(e.id); else navigate("directory");
+    });
+  }
+  function depositModal(e){
+    modal("Enregistrer un dépôt",`<form id="modalForm"><p class="muted">${esc(e.name)}</p><label>Date du dépôt</label><input name="date" type="date" required value="${new Date().toISOString().slice(0,10)}"><label>Quantité de flyers</label><input name="quantity" type="number" min="1" step="1" required><button style="margin-top:18px;width:100%">Enregistrer le dépôt</button></form>`,async f=>{
+      const r=await db.from("flyer_deposits").insert({establishment_id:e.id,deposit_date:f.get("date"),quantity:Number(f.get("quantity")),created_by:user.id});
+      if(r.error){alert(r.error.message);return;} $("modalRoot").innerHTML=""; await loadData(); await openDetail(e.id);
+    });
+  }
+  function editModal(e){establishmentModal(e);}
+  $("loginForm").onsubmit=async ev=>{ev.preventDefault();if(!configured){msg("loginMsg","L'application n'est pas encore reliée à Supabase. Complétez les deux paramètres dans le fichier index.html.");return;}const r=await db.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(r.error){msg("loginMsg",r.error.message);return;}user=r.data.user;try{await loadData();}catch(err){msg("loginMsg",err.message);await db.auth.signOut();}};
+  $("logout").onclick=async()=>{await db.auth.signOut();user=null;showLogin();};
+  $("addEstablishment").onclick=()=>establishmentModal();
+  $("search").oninput=renderDirectory;$("filterStatus").onchange=renderDirectory;
+  document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>navigate(b.dataset.page));
+  if(configured){db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);db.auth.getSession().then(async({data})=>{if(data.session){user=data.session.user;try{await loadData();}catch(e){showLogin(e.message);}}});}
+})();
+</script>
+</body>
+</html>
