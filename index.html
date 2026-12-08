@@ -5,19 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PROSPECT' — Prospection portage de repas</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root{--green:#173f35;--green2:#24594b;--cream:#f6f5f0;--ink:#202a26;--muted:#738079;--line:#e4e8e3;--white:#fff;--gold:#c5a66b;--red:#a84b45}
     *{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
-    button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--green);color:white;font-weight:650}button.secondary{background:#e8eee9;color:var(--green)}button.danger{background:#a84b45}button:disabled{opacity:.5;cursor:not-allowed}
+    button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--green);color:white;font-weight:650}button.secondary{background:#e8eee9;color:var(--green)}button.danger{background:#a84b45}button:disabled{opacity:.5;cursor:not-allowed}
     .hidden{display:none!important}.shell{min-height:100vh}.top{background:var(--green);color:#fff;padding:18px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-weight:850;letter-spacing:.08em;font-size:21px}.brand small{display:block;font-size:11px;font-weight:500;letter-spacing:.14em;color:#d7e3dc}
     .wrap{max-width:1180px;margin:26px auto;padding:0 20px}.login{max-width:430px;margin:9vh auto;background:white;border-radius:18px;padding:28px;box-shadow:0 12px 40px #183e3514}
-    h1{font-size:27px;margin:0 0 6px}h2{font-size:19px;margin:0 0 14px}.muted{color:var(--muted)}label{display:block;font-weight:650;font-size:13px;margin:14px 0 6px}input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink)}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.wide{grid-column:1/-1}
+    h1{font-size:27px;margin:0 0 6px}h2{font-size:19px;margin:0 0 14px}.muted{color:var(--muted)}label{display:block;font-weight:650;font-size:13px;margin:14px 0 6px}input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink)}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.wide{grid-column:1/-1}
     .nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 20px}.nav button{background:#e7ece8;color:var(--green)}.nav button.active{background:var(--green);color:#fff}
     .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0}.stat,.panel{background:#fff;border:1px solid var(--line);border-radius:15px;padding:18px}.stat strong{font-size:29px;display:block;color:var(--green)}.stat span{font-size:13px;color:var(--muted)}
     .toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}.toolbar input{max-width:340px}.tablewrap{overflow:auto;background:white;border:1px solid var(--line);border-radius:14px}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:13px 15px;border-bottom:1px solid var(--line);font-size:14px}th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}tr:last-child td{border-bottom:0}.link{color:var(--green);font-weight:750;background:none;padding:0;text-align:left}.pill{display:inline-block;border-radius:20px;padding:4px 9px;background:#edf2ee;color:var(--green);font-size:12px;font-weight:700}.pill.warn{background:#fff2dc;color:#815b1e}.pill.stop{background:#fbe9e7;color:#9b3933}
     .detailhead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}.actions{display:flex;gap:8px;flex-wrap:wrap}.notice{padding:12px 14px;border-radius:10px;background:#f2f5f2;color:#43554b;margin:12px 0;font-size:13px}.error{color:#a33630;background:#fff0ee;padding:10px;border-radius:8px;margin-top:12px}.success{color:#216447;background:#eaf5ee;padding:10px;border-radius:8px;margin-top:12px}
     .empty{padding:30px;text-align:center;color:var(--muted)}.modalback{position:fixed;inset:0;background:#14251f88;display:grid;place-items:center;padding:18px;z-index:5}.modal{background:#fff;border-radius:16px;padding:22px;width:min(520px,100%);max-height:90vh;overflow:auto}.modalhead{display:flex;justify-content:space-between;align-items:center}.modalhead button{background:#eef1ed;color:var(--green);padding:7px 10px}
-    @media(max-width:760px){.top{padding:15px 17px}.wrap{margin:18px auto;padding:0 13px}.stats{grid-template-columns:repeat(2,1fr)}.formgrid{grid-template-columns:1fr}.wide{grid-column:auto}.stat{padding:14px}.stat strong{font-size:25px}}
+    #map{height:540px;border-radius:14px;border:1px solid var(--line);margin-top:12px;z-index:0}.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin:10px 0 0}.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}.leaflet-popup-content button{margin-top:8px;padding:7px 11px;font-size:13px}
+    @media(max-width:760px){.top{padding:15px 17px}.wrap{margin:18px auto;padding:0 13px}.stats{grid-template-columns:repeat(2,1fr)}.formgrid{grid-template-columns:1fr}.wide{grid-column:auto}.stat{padding:14px}.stat strong{font-size:25px}#map{height:420px}}
   </style>
 </head>
 <body>
@@ -31,7 +34,7 @@
 <div id="appView" class="shell hidden">
   <header class="top"><div class="brand">PROSPECT'<small>PORTAGE DE REPAS</small></div><div style="display:flex;align-items:center;gap:12px"><span id="userLabel" style="font-size:13px"></span><button id="logout" class="secondary">Déconnexion</button></div></header>
   <main class="wrap">
-    <nav class="nav"><button data-page="dashboard" class="active">Tableau de bord</button><button data-page="directory">Établissements</button><button data-page="relances">À renouveler</button></nav>
+    <nav class="nav"><button data-page="dashboard" class="active">Tableau de bord</button><button data-page="directory">Établissements</button><button data-page="relances">À renouveler</button><button data-page="map">Carte</button></nav>
     <section id="dashboardPage">
       <h1>Tableau de bord</h1><p class="muted">Vue d'ensemble de la prospection.</p>
       <div class="stats"><div class="stat"><strong id="countAll">0</strong><span>Établissements suivis</span></div><div class="stat"><strong id="countTodo">0</strong><span>À faire</span></div><div class="stat"><strong id="countDone">0</strong><span>Déposés</span></div><div class="stat"><strong id="countRenew">0</strong><span>À renouveler</span></div></div>
@@ -43,6 +46,13 @@
       <div id="establishmentTable" class="tablewrap"></div>
     </section>
     <section id="relancesPage" class="hidden"><h1>À renouveler</h1><p class="muted">Établissements à recontacter pour un nouveau dépôt.</p><div id="renewTable" class="tablewrap"></div></section>
+    <section id="mapPage" class="hidden">
+      <div class="toolbar"><div><h1>Carte</h1><p class="muted" id="mapInfo">Établissements suivis</p></div><button id="locateAll" class="secondary hidden">Localiser les établissements</button></div>
+      <div class="toolbar"><select id="mapFilter" style="max-width:220px"><option value="">Tous les statuts</option><option>À faire</option><option>Déposé</option><option>À renouveler</option><option>À ne plus contacter</option></select></div>
+      <div class="legend" id="mapLegend"></div>
+      <div id="mapUnlocated" class="notice hidden"></div>
+      <div id="map"></div>
+    </section>
     <section id="detailPage" class="hidden"></section>
   </main>
 </div>
@@ -81,7 +91,7 @@
     const [p,e,d] = await Promise.all([
       db.from("profiles").select("role").eq("id",user.id).single(),
       db.from("establishments").select("*").order("name"),
-      db.from("flyer_deposits").select("id,establishment_id,deposit_date,quantity,created_by,created_at").order("deposit_date",{ascending:false})
+      db.from("flyer_deposits").select("*").order("deposit_date",{ascending:false})
     ]);
     if(p.error) throw p.error; if(e.error) throw e.error; if(d.error) throw d.error;
     profile=p.data; establishments=e.data||[]; deposits=d.data||[];
@@ -103,6 +113,7 @@
     $("countRenew").textContent=establishments.filter(e=>e.status==="À renouveler").length;
     $("recentDeposits").innerHTML=deposits.slice(0,6).map(d=>{const e=establishments.find(x=>x.id===d.establishment_id);return e?`<p style="margin:8px 0"><b>${esc(e.name)}</b> — ${d.quantity} flyer(s), le ${fmt(d.deposit_date)}</p>`:""}).join("")||"Aucun dépôt enregistré pour le moment.";
     renderDirectory();
+    if(currentPage==="map") renderMap();
     $("renewTable").innerHTML=table(establishments.filter(e=>e.status==="À renouveler"));
     document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>openDetail(b.dataset.open)));
   }
@@ -114,34 +125,122 @@
   }
   function navigate(page){
     currentPage=page;
-    ["dashboard","directory","relances","detail"].forEach(p=>$(p+"Page").classList.toggle("hidden",p!==page));
+    ["dashboard","directory","relances","map","detail"].forEach(p=>$(p+"Page").classList.toggle("hidden",p!==page));
     document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
+    if(page==="map") setTimeout(renderMap,0);
   }
   async function openDetail(id){
     currentEstablishment=establishments.find(e=>e.id===id); if(!currentEstablishment)return;
     const e=currentEstablishment, hist=deposits.filter(d=>d.establishment_id===id);
     $("detailPage").innerHTML=`<div class="detailhead"><div><button class="secondary" id="backDirectory">← Retour au répertoire</button><h1 style="margin-top:18px">${esc(e.name)}</h1><p class="muted">${esc(e.category)} · ${esc(e.address)} · ${esc(e.city)}</p>${statusPill(e.status)}</div><div class="actions">${e.status!=="À ne plus contacter"?`<button id="addDeposit">+ Enregistrer un dépôt</button>`:""}${isAdmin()?`<button id="editEst" class="secondary">Modifier</button>`:""}</div></div>
-      <div class="panel" style="margin-top:20px"><h2>Historique des dépôts</h2>${hist.length?`<table><thead><tr><th>Date</th><th>Quantité de flyers</th></tr></thead><tbody>${hist.map(d=>`<tr><td>${fmt(d.deposit_date)}</td><td>${d.quantity}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Aucun dépôt enregistré.</div>`}</div>`;
+      <div class="panel" style="margin-top:20px"><h2>Historique des dépôts</h2>${hist.length?`<div class="tablewrap" style="border:0"><table><thead><tr><th>Date</th><th>Quantité de flyers</th><th>Note</th>${isAdmin()?"<th></th>":""}</tr></thead><tbody>${hist.map(d=>`<tr><td>${fmt(d.deposit_date)}</td><td>${d.quantity}</td><td>${d.note?esc(d.note):"—"}</td>${isAdmin()?`<td style="white-space:nowrap"><button class="secondary" data-edit-dep="${d.id}" style="padding:6px 10px">Modifier</button> <button class="danger" data-del-dep="${d.id}" style="padding:6px 10px">Supprimer</button></td>`:""}</tr>`).join("")}</tbody></table></div>`:`<div class="empty">Aucun dépôt enregistré.</div>`}</div>`;
     navigate("detail");
     $("backDirectory").onclick=()=>navigate("directory");
     if($("addDeposit")) $("addDeposit").onclick=()=>depositModal(e);
     if($("editEst")) $("editEst").onclick=()=>editModal(e);
+    document.querySelectorAll("[data-edit-dep]").forEach(b=>b.onclick=()=>depositModal(e,deposits.find(d=>String(d.id)===b.dataset.editDep)));
+    document.querySelectorAll("[data-del-dep]").forEach(b=>b.onclick=async()=>{
+      const d=deposits.find(x=>String(x.id)===b.dataset.delDep); if(!d)return;
+      if(!confirm("Supprimer ce dépôt du "+fmt(d.deposit_date)+" ("+d.quantity+" flyers) ? Cette action est définitive."))return;
+      const r=await db.from("flyer_deposits").delete().eq("id",d.id).select();
+      if(r.error){alert(r.error.message);return;}
+      if(!r.data||!r.data.length){alert("Suppression refusée : vérifiez que les droits administrateur ont bien été ajoutés dans Supabase.");return;}
+      await loadData(); await openDetail(e.id);
+    });
   }
   function modal(title,body,onSubmit){
     $("modalRoot").innerHTML=`<div class="modalback"><div class="modal"><div class="modalhead"><h2>${title}</h2><button id="closeModal">Fermer</button></div>${body}</div></div>`;
     $("closeModal").onclick=()=>$("modalRoot").innerHTML="";
     const form=$("modalForm"); if(form) form.onsubmit=async ev=>{ev.preventDefault();await onSubmit(new FormData(form));};
   }
+  // ---- Carte et géocodage ----
+  const STATUS_COLORS = {"À faire":"#5b7c99","Déposé":"#2f8f5b","À renouveler":"#d98a1f","À ne plus contacter":"#a84b45"};
+  let map=null, markerLayer=null;
+  async function geocode(address, city){
+    const q=[address,city].filter(Boolean).join(" ");
+    const r=await fetch("https://data.geopf.fr/geocodage/search?limit=1&q="+encodeURIComponent(q));
+    if(!r.ok) throw new Error("Géocodage indisponible ("+r.status+")");
+    const j=await r.json(); const f=j.features&&j.features[0];
+    if(!f||!f.geometry||!f.geometry.coordinates) return null;
+    if((f.properties&&f.properties.score!=null?f.properties.score:1)<0.4) return null;
+    return {latitude:f.geometry.coordinates[1], longitude:f.geometry.coordinates[0]};
+  }
+  function renderMap(){
+    if(currentPage!=="map") return;
+    if(typeof L==="undefined"){ $("mapInfo").textContent="La carte n'a pas pu être chargée (connexion ou bloqueur de contenu)."; return; }
+    if(!map){
+      map=L.map("map").setView([46.6,2.4],6);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© les contributeurs d'OpenStreetMap"}).addTo(map);
+      markerLayer=L.layerGroup().addTo(map);
+    }
+    map.invalidateSize();
+    markerLayer.clearLayers();
+    const st=$("mapFilter").value;
+    const items=establishments.filter(e=>!st||e.status===st);
+    const located=items.filter(e=>e.latitude!=null&&e.longitude!=null);
+    const missing=items.filter(e=>e.latitude==null||e.longitude==null);
+    const bounds=[];
+    located.forEach(e=>{
+      const m=L.circleMarker([e.latitude,e.longitude],{radius:9,color:"#fff",weight:2,fillColor:STATUS_COLORS[e.status]||"#5b7c99",fillOpacity:.95});
+      const box=document.createElement("div");
+      const t=document.createElement("b"); t.textContent=e.name; box.appendChild(t);
+      const a=document.createElement("div"); a.textContent=[e.address,e.city].filter(Boolean).join(", "); a.style.cssText="font-size:12px;color:#738079;margin-top:2px"; box.appendChild(a);
+      const s2=document.createElement("div"); s2.textContent=e.status; s2.style.marginTop="4px"; box.appendChild(s2);
+      const b=document.createElement("button"); b.textContent="Ouvrir la fiche"; b.onclick=()=>openDetail(e.id); box.appendChild(b);
+      m.bindPopup(box); m.addTo(markerLayer); bounds.push([e.latitude,e.longitude]);
+    });
+    if(bounds.length) map.fitBounds(bounds,{padding:[40,40],maxZoom:14});
+    $("mapInfo").textContent=located.length+" établissement(s) sur la carte"+(missing.length?" · "+missing.length+" non localisé(s)":"");
+    $("mapLegend").innerHTML=Object.entries(STATUS_COLORS).map(([k,c])=>`<span><i style="background:${c}"></i>${esc(k)}</span>`).join("");
+    const un=$("mapUnlocated");
+    if(missing.length){un.classList.remove("hidden");un.textContent="Non localisés : "+missing.map(e=>e.name).join(", ")+(isAdmin()?" — utilisez « Localiser les établissements », ou corrigez l'adresse.":".");} else un.classList.add("hidden");
+    $("locateAll").classList.toggle("hidden",!(isAdmin()&&missing.length));
+  }
+  async function locateAll(){
+    const btn=$("locateAll"); const todo=establishments.filter(e=>e.latitude==null||e.longitude==null);
+    if(!todo.length) return;
+    btn.disabled=true; let ok=0, fail=0;
+    for(let i=0;i<todo.length;i++){
+      const e=todo[i]; btn.textContent="Localisation "+(i+1)+" / "+todo.length+"…";
+      try{
+        const g=await geocode(e.address,e.city);
+        if(g){
+          const r=await db.from("establishments").update(g).eq("id",e.id).select();
+          if(r.error){alert(r.error.message);break;}
+          if(!r.data||!r.data.length){alert("Enregistrement refusé : vérifiez que ton compte est administrateur et que les colonnes latitude et longitude existent dans Supabase.");break;}
+          ok++;
+        } else fail++;
+      }catch(err){fail++;}
+      await new Promise(res=>setTimeout(res,150));
+    }
+    btn.disabled=false; btn.textContent="Localiser les établissements";
+    await loadData();
+    if(fail) alert(ok+" établissement(s) localisé(s). "+fail+" adresse(s) introuvable(s) ou trop imprécise(s) : corrigez-les dans la fiche de l'établissement.");
+  }
   function establishmentModal(e=null){
     modal(e?"Modifier l'établissement":"Ajouter un établissement",`<form id="modalForm"><div class="formgrid"><div class="wide"><label>Nom de l'établissement</label><input name="name" required value="${esc(e?.name||"")}"></div><div><label>Catégorie</label><input name="category" required value="${esc(e?.category||"")}" placeholder="Ex. résidence autonomie"></div><div><label>Ville</label><input name="city" required value="${esc(e?.city||"")}"></div><div class="wide"><label>Adresse</label><input name="address" required value="${esc(e?.address||"")}"></div><div class="wide"><label>Statut</label><select name="status">${["À faire","Déposé","À renouveler","À ne plus contacter"].map(s=>`<option ${e?.status===s?"selected":""}>${s}</option>`).join("")}</select></div></div><button style="margin-top:18px;width:100%">Enregistrer</button></form>`,async f=>{
       const data={name:f.get("name").trim(),category:f.get("category").trim(),city:f.get("city").trim(),address:f.get("address").trim(),status:f.get("status")};
+      if(!e||e.address!==data.address||e.city!==data.city||e.latitude==null){
+        let g=null; try{g=await geocode(data.address,data.city);}catch(err){}
+        data.latitude=g?g.latitude:null; data.longitude=g?g.longitude:null;
+      }
       const r=e?await db.from("establishments").update(data).eq("id",e.id):await db.from("establishments").insert({...data,created_by:user.id});
       if(r.error){alert(r.error.message);return;} $("modalRoot").innerHTML=""; await loadData(); if(e)openDetail(e.id); else navigate("directory");
     });
   }
-  function depositModal(e){
-    modal("Enregistrer un dépôt",`<form id="modalForm"><p class="muted">${esc(e.name)}</p><label>Date du dépôt</label><input name="date" type="date" required value="${new Date().toISOString().slice(0,10)}"><label>Quantité de flyers</label><input name="quantity" type="number" min="1" step="1" required><button style="margin-top:18px;width:100%">Enregistrer le dépôt</button></form>`,async f=>{
-      const r=await db.from("flyer_deposits").insert({establishment_id:e.id,deposit_date:f.get("date"),quantity:Number(f.get("quantity")),created_by:user.id});
+  function depositModal(e,dep=null){
+    modal(dep?"Modifier le dépôt":"Enregistrer un dépôt",`<form id="modalForm"><p class="muted">${esc(e.name)}</p><label>Date du dépôt</label><input name="date" type="date" required value="${dep?esc(String(dep.deposit_date).slice(0,10)):new Date().toISOString().slice(0,10)}"><label>Quantité de flyers</label><input name="quantity" type="number" min="1" step="1" required value="${dep?esc(dep.quantity):""}"><label>Note (facultatif)</label><textarea name="note" rows="3" maxlength="500" placeholder="Ex. laissé à l'accueil, la responsable repasse jeudi">${dep?esc(dep.note||""):""}</textarea><p class="muted" style="font-size:12px;margin:6px 0 0">Évitez les noms et numéros de téléphone : indiquez plutôt une fonction (« la directrice »).</p><button style="margin-top:18px;width:100%">${dep?"Enregistrer les modifications":"Enregistrer le dépôt"}</button></form>`,async f=>{
+      const note=(f.get("note")||"").trim();
+      const data={deposit_date:f.get("date"),quantity:Number(f.get("quantity"))};
+      let r;
+      if(dep){
+        data.note=note||null;
+        r=await db.from("flyer_deposits").update(data).eq("id",dep.id).select();
+        if(!r.error&&(!r.data||!r.data.length)){alert("Modification refusée : vérifiez que les droits administrateur ont bien été ajoutés dans Supabase.");return;}
+      }else{
+        if(note)data.note=note;
+        r=await db.from("flyer_deposits").insert({...data,establishment_id:e.id,created_by:user.id});
+      }
       if(r.error){alert(r.error.message);return;} $("modalRoot").innerHTML=""; await loadData(); await openDetail(e.id);
     });
   }
@@ -149,6 +248,7 @@
   $("loginForm").onsubmit=async ev=>{ev.preventDefault();if(!configured){msg("loginMsg","L'application n'est pas encore reliée à Supabase. Complétez les deux paramètres dans le fichier index.html.");return;}const r=await db.auth.signInWithPassword({email:toAuthEmail($("email").value),password:$("password").value});if(r.error){msg("loginMsg",r.error.message);return;}user=r.data.user;try{await loadData();}catch(err){msg("loginMsg",err.message);await db.auth.signOut();}};
   $("logout").onclick=async()=>{await db.auth.signOut();user=null;showLogin();};
   $("addEstablishment").onclick=()=>establishmentModal();
+  $("mapFilter").onchange=renderMap; $("locateAll").onclick=locateAll;
   $("search").oninput=renderDirectory;$("filterStatus").onchange=renderDirectory;
   document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>navigate(b.dataset.page));
   if(configured){db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);db.auth.getSession().then(async({data})=>{if(data.session){user=data.session.user;try{await loadData();}catch(e){showLogin(e.message);}}});}
