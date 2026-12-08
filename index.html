@@ -41,7 +41,7 @@
       <div class="panel"><h2>Derniers dépôts enregistrés</h2><div id="recentDeposits" class="muted">Chargement…</div></div>
     </section>
     <section id="directoryPage" class="hidden">
-      <div class="toolbar"><div><h1>Établissements</h1><p class="muted">Répertoire de prospection</p></div><button id="addEstablishment" class="hidden">+ Ajouter un établissement</button></div>
+      <div class="toolbar"><div><h1>Établissements</h1><p class="muted">Répertoire de prospection</p></div><div class="actions"><button id="importBtn" class="secondary hidden">Importer un fichier</button><button id="addEstablishment" class="hidden">+ Ajouter un établissement</button><input type="file" id="importFile" accept=".xlsx,.xls,.csv" class="hidden"></div></div>
       <div class="toolbar"><input id="search" placeholder="Rechercher un établissement ou une ville…"><select id="filterStatus" style="max-width:220px"><option value="">Tous les statuts</option><option>À faire</option><option>Déposé</option><option>À renouveler</option><option>À ne plus contacter</option></select></div>
       <div id="establishmentTable" class="tablewrap"></div>
     </section>
@@ -74,7 +74,7 @@
   const toLogin = e => (e||"").endsWith("@"+AUTH_DOMAIN) ? e.slice(0, -("@"+AUTH_DOMAIN).length) : e;
   const msg = (id, text, type="error") => { $(id).innerHTML = `<div class="${type}">${esc(text)}</div>`; };
   function showLogin(text="") { $("loginView").classList.remove("hidden"); $("appView").classList.add("hidden"); $("loginMsg").innerHTML = text ? `<div class="error">${esc(text)}</div>` : ""; }
-  function showApp() { $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden"); $("userLabel").textContent = toLogin(user.email); $("addEstablishment").classList.toggle("hidden", !isAdmin()); }
+  function showApp() { $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden"); $("userLabel").textContent = toLogin(user.email); $("addEstablishment").classList.toggle("hidden", !isAdmin());$("importBtn").classList.toggle("hidden", !isAdmin()); }
   // Passage automatique en "À renouveler" : un établissement "Déposé" dont le dernier dépôt date d'un mois ou plus.
   function applyAutoRenew() {
     const today = new Date(); today.setHours(0,0,0,0);
@@ -157,12 +157,14 @@
   const STATUS_COLORS = {"À faire":"#5b7c99","Déposé":"#2f8f5b","À renouveler":"#d98a1f","À ne plus contacter":"#a84b45"};
   let map=null, markerLayer=null;
   async function geocode(address, city){
+    if(!address||/^adresse à compléter/i.test(address)) return null;
     const q=[address,city].filter(Boolean).join(" ");
     const r=await fetch("https://data.geopf.fr/geocodage/search?limit=1&q="+encodeURIComponent(q));
     if(!r.ok) throw new Error("Géocodage indisponible ("+r.status+")");
     const j=await r.json(); const f=j.features&&j.features[0];
     if(!f||!f.geometry||!f.geometry.coordinates) return null;
     if((f.properties&&f.properties.score!=null?f.properties.score:1)<0.4) return null;
+    if(f.properties&&f.properties.type==="municipality") return null; // un simple centre-ville n'est pas une adresse précise
     return {latitude:f.geometry.coordinates[1], longitude:f.geometry.coordinates[0]};
   }
   function renderMap(){
@@ -217,6 +219,79 @@
     await loadData();
     if(fail) alert(ok+" établissement(s) localisé(s). "+fail+" adresse(s) introuvable(s) ou trop imprécise(s) : corrigez-les dans la fiche de l'établissement.");
   }
+  // ---- Import d'un fichier Excel / CSV ----
+  // IMPORT_PARSE_START
+  const cleanCity = c => { c=(c||"").trim(); return (c.length>1 && c===c.toUpperCase()) ? c.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase()) : c; };
+  const norm = t => String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+  function guessCategory(name, dflt){
+    if(/clinique|polyclinique|\bchu\b|h[ôo]pital|\bhad\b|g[ée]rontologie/i.test(name)) return "Clinique / hôpital";
+    if(/\bmsp\b|maison m[ée]dicale|m[ée]dico/i.test(name)) return "Maison de santé";
+    if(/s[ée]niors?|retraite|sport/i.test(name)) return "Association / seniors";
+    return dflt;
+  }
+  function parseImportRows(aoa){
+    const head=(aoa[0]||[]).map(h=>norm(h));
+    let nc=head.findIndex(h=>/lieu|nom|etablissement|pharmacie/.test(h)), ac=head.findIndex(h=>/adresse/.test(h));
+    if(nc<0) nc=0; if(ac<0||ac===nc) ac=nc===0?1:0;
+    const out=[]; let ignored=0;
+    aoa.forEach((r,i)=>{
+      const name=String(r[nc]??"").trim(), raw=String(r[ac]??"").replace(/\s*[\r\n]+\s*/g,", ").trim();
+      if(!name&&!raw) return;                                        // ligne vide
+      if(norm(name)==="lieu"&&norm(raw)==="adresse") return;          // en-tête répété
+      if(!name){ignored++;return;}
+      const m=raw.match(/^(.*?)[,\s–—-]*\b(\d{5})\s+(.+?)\s*$/);
+      let street="", city="", cp="", noStreet=false;
+      if(m){ street=m[1].replace(/\s+[–—]\s+/g,", ").replace(/[,\s]+$/,""); cp=m[2]; city=cleanCity(m[3]); }
+      else { city=cleanCity(raw.split(/\s+-\s+/)[0].replace(/\s+centre$/i,"")); }
+      if(!street){ noStreet=true; }
+      const address = noStreet ? "Adresse à compléter"+(raw&&norm(raw)!==norm(city)?" ("+raw+")":"") : street+(cp?", "+cp:"");
+      if(!city){ ignored++; return; }
+      out.push({name,city,address,noStreet});
+    });
+    return {rows:out,ignored};
+  }
+  // IMPORT_PARSE_END
+  function loadXLSX(){
+    return new Promise((res,rej)=>{
+      if(window.XLSX) return res();
+      const sc=document.createElement("script"); sc.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+      sc.onload=()=>res(); sc.onerror=()=>rej(new Error("Impossible de charger le lecteur Excel (connexion ?)")); document.head.appendChild(sc);
+    });
+  }
+  async function handleImportFile(file){
+    try{
+      await loadXLSX();
+      const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});
+      const aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});
+      const {rows,ignored}=parseImportRows(aoa);
+      const known=new Set(establishments.map(e=>norm(e.name)+"|"+norm(e.city)));
+      const seen=new Set(), fresh=[]; let dup=0;
+      rows.forEach(r=>{const k=norm(r.name)+"|"+norm(r.city); if(known.has(k)||seen.has(k)){dup++;return;} seen.add(k); fresh.push(r);});
+      if(!fresh.length){alert("Rien à importer : "+(rows.length?"tous les établissements du fichier existent déjà.":"aucune ligne exploitable (colonnes attendues : nom et adresse)."));return;}
+      const noStreet=fresh.filter(r=>r.noStreet).length;
+      const preview=fresh.slice(0,8).map(r=>`<li>${esc(r.name)} <span class="muted">— ${esc(r.city)}</span></li>`).join("")+(fresh.length>8?`<li class="muted">… et ${fresh.length-8} autre(s)</li>`:"");
+      modal("Importer des établissements",`<form id="modalForm"><p><b>${fresh.length}</b> établissement(s) à importer${dup?` · ${dup} déjà présent(s), ignoré(s)`:""}${ignored?` · ${ignored} ligne(s) incomplète(s) ignorée(s)`:""}.</p>${noStreet?`<p class="notice">${noStreet} ligne(s) sans adresse précise : elles seront importées avec « Adresse à compléter » et n'auront pas de point sur la carte tant que l'adresse n'est pas renseignée.</p>`:""}<ul style="margin:8px 0 14px;padding-left:18px">${preview}</ul><label>Catégorie par défaut</label><input name="category" required value="Pharmacie"><p class="muted" style="font-size:12px;margin:6px 0 0">Les cliniques, maisons de santé et structures seniors sont reconnues à leur nom ; la catégorie reste modifiable ensuite dans chaque fiche. Statut initial : « À faire ».</p><p id="importProgress" class="muted" style="margin-top:12px"></p><button id="importGo" style="margin-top:8px;width:100%">Importer ${fresh.length} établissement(s)</button></form>`,async f=>{
+        const dflt=(f.get("category")||"Pharmacie").trim(); const btn=$("importGo"), prog=$("importProgress"); btn.disabled=true;
+        const recs=fresh.map(r=>({name:r.name,category:guessCategory(r.name,dflt),city:r.city,address:r.address,status:"À faire",created_by:user.id}));
+        const inserted=[];
+        for(let i=0;i<recs.length;i+=50){
+          prog.textContent="Enregistrement… "+Math.min(i+50,recs.length)+" / "+recs.length;
+          const r=await db.from("establishments").insert(recs.slice(i,i+50)).select();
+          if(r.error){alert(r.error.message);btn.disabled=false;return;}
+          inserted.push(...(r.data||[]));
+        }
+        let ok=0, miss=0; const todo=inserted.filter(e=>!/^adresse à compléter/i.test(e.address));
+        for(let i=0;i<todo.length;i++){
+          prog.textContent="Localisation sur la carte… "+(i+1)+" / "+todo.length;
+          try{const g=await geocode(todo[i].address,todo[i].city); if(g){const u=await db.from("establishments").update(g).eq("id",todo[i].id).select(); if(!u.error&&u.data&&u.data.length){ok++;} else miss++;} else miss++;}catch(err){miss++;}
+          await new Promise(res=>setTimeout(res,150));
+        }
+        $("modalRoot").innerHTML=""; await loadData(); navigate("directory");
+        alert(inserted.length+" établissement(s) importé(s). "+ok+" localisé(s) sur la carte"+((miss+noStreet)?" ; "+(miss+noStreet)+" sans point (adresse imprécise ou à compléter)":"")+".");
+      });
+    }catch(err){alert("Lecture du fichier impossible : "+err.message);}
+    finally{$("importFile").value="";}
+  }
   function establishmentModal(e=null){
     modal(e?"Modifier l'établissement":"Ajouter un établissement",`<form id="modalForm"><div class="formgrid"><div class="wide"><label>Nom de l'établissement</label><input name="name" required value="${esc(e?.name||"")}"></div><div><label>Catégorie</label><input name="category" required value="${esc(e?.category||"")}" placeholder="Ex. résidence autonomie"></div><div><label>Ville</label><input name="city" required value="${esc(e?.city||"")}"></div><div class="wide"><label>Adresse</label><input name="address" required value="${esc(e?.address||"")}"></div><div class="wide"><label>Statut</label><select name="status">${["À faire","Déposé","À renouveler","À ne plus contacter"].map(s=>`<option ${e?.status===s?"selected":""}>${s}</option>`).join("")}</select></div></div><button style="margin-top:18px;width:100%">Enregistrer</button></form>`,async f=>{
       const data={name:f.get("name").trim(),category:f.get("category").trim(),city:f.get("city").trim(),address:f.get("address").trim(),status:f.get("status")};
@@ -248,6 +323,7 @@
   $("loginForm").onsubmit=async ev=>{ev.preventDefault();if(!configured){msg("loginMsg","L'application n'est pas encore reliée à Supabase. Complétez les deux paramètres dans le fichier index.html.");return;}const r=await db.auth.signInWithPassword({email:toAuthEmail($("email").value),password:$("password").value});if(r.error){msg("loginMsg",r.error.message);return;}user=r.data.user;try{await loadData();}catch(err){msg("loginMsg",err.message);await db.auth.signOut();}};
   $("logout").onclick=async()=>{await db.auth.signOut();user=null;showLogin();};
   $("addEstablishment").onclick=()=>establishmentModal();
+  $("importBtn").onclick=()=>$("importFile").click(); $("importFile").onchange=ev=>{const f=ev.target.files[0]; if(f) handleImportFile(f);};
   $("mapFilter").onchange=renderMap; $("locateAll").onclick=locateAll;
   $("search").oninput=renderDirectory;$("filterStatus").onchange=renderDirectory;
   document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>navigate(b.dataset.page));
